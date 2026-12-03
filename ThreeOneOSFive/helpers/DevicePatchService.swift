@@ -1,7 +1,10 @@
 import Foundation
 
 enum DevicePatchService {
-    static func apply(project: PatchProject) throws -> PatchTransactionReceipt {
+    static func apply(
+        project: PatchProject,
+        progress: ((Int, Int) -> Void)? = nil
+    ) throws -> PatchTransactionReceipt {
         let bundleIDs = orderedBundleIdentifiers(in: project)
         return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
             try PatchTransaction.apply(
@@ -12,7 +15,8 @@ enum DevicePatchService {
                         throw PatchPackageError.targetAppUnavailable(bundleID)
                     }
                     return root
-                }
+                },
+                beforeWrite: { index in progress?(index, project.rules.count) }
             )
         }
     }
@@ -53,13 +57,32 @@ enum DevicePatchService {
 
     static func resetToAppliedState(
         receipt: PatchTransactionReceipt,
-        project: PatchProject
+        project: PatchProject,
+        progress: ((Int, Int) -> Void)? = nil
     ) throws {
         let bundleIDs = try PatchTransaction.requiredBundleIdentifiers(for: receipt)
         try withResolvedContainers(bundleIDs: bundleIDs) { roots in
             try PatchTransaction.resetToAppliedState(
                 receipt: receipt,
                 fallbackProject: project,
+                containerResolver: { bundleID in
+                    guard let root = roots[bundleID] else {
+                        throw PatchPackageError.targetAppUnavailable(bundleID)
+                    }
+                    return root
+                },
+                beforeWrite: { index in progress?(index, project.rules.count) }
+            )
+        }
+    }
+
+    static func inspectAutoApply(
+        receipt: PatchTransactionReceipt
+    ) throws -> PatchAutoApplyInspection {
+        let bundleIDs = try PatchTransaction.requiredBundleIdentifiers(for: receipt)
+        return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
+            try PatchTransaction.inspectAutoApply(
+                receipt: receipt,
                 containerResolver: { bundleID in
                     guard let root = roots[bundleID] else {
                         throw PatchPackageError.targetAppUnavailable(bundleID)
