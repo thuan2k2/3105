@@ -128,6 +128,7 @@ final class PatchProjectStore: ObservableObject {
 
         Task.detached(priority: .userInitiated) { [weak self] in
             for item in enabledItems {
+                guard PatchAutoApplyPreferences.isEnabled(for: item.id) else { continue }
                 let projectName = item.project?.name
                     ?? item.packageURL.deletingPathExtension().lastPathComponent
                 guard let baseProject = item.project else {
@@ -216,13 +217,31 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
-    func disableAutomaticApply(projectID: UUID) {
-        PatchAutoApplyPreferences.setEnabled(false, for: projectID)
-        autoApplyStatuses.removeAll { $0.projectID == projectID }
-        if !items.contains(where: { PatchAutoApplyPreferences.isEnabled(for: $0.id) }) {
-            automaticApplyTask?.cancel()
-            autoApplyNoticeVisible = false
+    func setAutomaticApplyEnabled(_ enabled: Bool, projectID: UUID) {
+        PatchAutoApplyPreferences.setEnabled(enabled, for: projectID)
+        if enabled, let item = items.first(where: { $0.id == projectID }) {
+            if !autoApplyStatuses.contains(where: { $0.projectID == projectID }) {
+                autoApplyStatuses.append(
+                    PatchAutoApplyStatus(
+                        projectID: projectID,
+                        projectName: item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent,
+                        state: .checking,
+                        progress: 0,
+                        message: nil
+                    )
+                )
+            }
+        } else {
+            autoApplyStatuses.removeAll { $0.projectID == projectID }
+            if !items.contains(where: { PatchAutoApplyPreferences.isEnabled(for: $0.id) }) {
+                automaticApplyTask?.cancel()
+                autoApplyNoticeVisible = false
+            }
         }
+    }
+
+    func disableAutomaticApply(projectID: UUID) {
+        setAutomaticApplyEnabled(false, projectID: projectID)
     }
 
     func applyPatchAgain(projectID: UUID) {
