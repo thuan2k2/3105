@@ -158,7 +158,7 @@ struct PatchAutoApplyTargetStatus: Equatable, Identifiable {
     let state: PatchAutoApplyTargetState
 }
 
-enum PatchPinnedPatchState: String {
+enum PatchPinnedPatchState: String, Equatable {
     case ready
     case applying
     case applied
@@ -184,7 +184,7 @@ struct PatchPinnedPatchStatus: Equatable, Identifiable {
 
 enum PatchPinPreferences {
     private static func key(_ id: UUID) -> String {
-        "patch.pinned.\\(id.uuidString)"
+        "patch.pinned.\(id.uuidString)"
     }
 
     static func isPinned(_ id: UUID) -> Bool {

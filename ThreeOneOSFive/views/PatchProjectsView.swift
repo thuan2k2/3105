@@ -1029,7 +1029,7 @@ private struct PatchProjectDetailView: View {
                 actionAlert = PatchStoreAlert(
                     titleKey: "common.failed",
                     messageKey: "patch.pinned_apply_error",
-                    messageArgument: "\\(error.localizedDescription) — \\(recoveryMessage)"
+                    messageArgument: "\(error.localizedDescription) — \(recoveryMessage)"
                 )
             } else {
                 actionAlert = PatchStoreAlert(titleKey: "common.done", messageKey: "patch.applied_message")

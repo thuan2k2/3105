@@ -194,7 +194,7 @@ final class PatchProjectStore: ObservableObject {
                 ? .restoredFromBackup
                 : .backupUnavailable
         } catch {
-            log("patch: original package recovery failed for \\(item.id.uuidString): \\(error.localizedDescription)")
+            log("patch: original package recovery failed for \(item.id.uuidString): \(error.localizedDescription)")
             return .backupRestoreFailed
         }
     }

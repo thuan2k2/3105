@@ -110,7 +110,7 @@ struct RepositoryHomeView: View {
                                 .foregroundStyle(status.state == .failed ? .red : .secondary)
                             Spacer()
                             if status.state == .applying {
-                                Text("\\(Int(status.progress * 100))%")
+                                Text("\(Int(status.progress * 100))%")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
