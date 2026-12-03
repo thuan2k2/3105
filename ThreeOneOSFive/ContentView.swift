@@ -24,7 +24,7 @@ struct ContentView: View {
         } else if arguments.contains("--simulate-installed-tab")
                     || arguments.contains("--simulate-patch-tab")
                     || arguments.contains("--simulate-wallpaper-tab") {
-            initialTab = 3
+            initialTab = 1
         } else if arguments.contains("--simulate-files-tab") {
             initialTab = 4
         } else if arguments.contains("--simulate-search-tab") {
