@@ -64,6 +64,9 @@ final class PatchProjectStore: ObservableObject {
         automaticApplyReady = ready
         if ready {
             runAutomaticPatchChecks()
+        } else {
+            automaticApplyTask?.cancel()
+            autoApplyNoticeVisible = false
         }
     }
 
@@ -302,17 +305,21 @@ final class PatchProjectStore: ObservableObject {
                     ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
                     : baseProject
                 if let receipt = DevicePatchService.latestReceipt(projectID: projectID) {
-                    // Re-check the target files before removing the previous transaction.
-                    // A retry is allowed only when every target is still patched, already
-                    // matches its original backup, or is missing. Never overwrite unrelated edits.
-                    let inspection = try DevicePatchService.inspectAutoApply(receipt: receipt)
-                    guard inspection.isRestoredOrMissingOnly else {
-                        throw PatchPackageError.restoreFailed
+                    if PatchAutoApplyPreferences.mode(for: projectID) == .overwrite {
+                        try DevicePatchService.restore(
+                            receipt: receipt,
+                            allowChangedTargets: true
+                        )
+                    } else {
+                        let inspection = try DevicePatchService.inspectAutoApply(receipt: receipt)
+                        guard inspection.isRestoredOrMissingOnly else {
+                            throw PatchPackageError.restoreFailed
+                        }
+                        try DevicePatchService.restore(
+                            receipt: receipt,
+                            allowChangedTargets: true
+                        )
                     }
-                    try DevicePatchService.restore(
-                        receipt: receipt,
-                        allowChangedTargets: true
-                    )
                 }
                 _ = try DevicePatchService.apply(project: project)
                 await self?.setAutomaticPatchStatus(
