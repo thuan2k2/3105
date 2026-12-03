@@ -144,6 +144,98 @@ enum PatchProjectAccessPolicy {
     }
 }
 
+enum PatchAutoApplyMode: String, Codable, CaseIterable {
+    case safe
+    case overwrite
+}
+
+enum PatchAutoApplyTargetState: String, Codable {
+    case patched
+    case original
+    case missing
+    case modified
+}
+
+struct PatchAutoApplyTargetStatus: Equatable, Identifiable {
+    var id: String { bundleID + "/" + relativePath }
+    let bundleID: String
+    let relativePath: String
+    let state: PatchAutoApplyTargetState
+}
+
+enum PatchAutoApplyDisplayState: String {
+    case checking
+    case applying
+    case applied
+    case failed
+}
+
+struct PatchAutoApplyStatus: Equatable, Identifiable {
+    let projectID: UUID
+    let projectName: String
+    var state: PatchAutoApplyDisplayState
+    var progress: Double
+    var message: String?
+
+    var id: UUID { projectID }
+}
+
+struct PatchAutoApplyRetryRequest: Identifiable, Equatable {
+    let projectID: UUID
+    let projectName: String
+    let message: String
+
+    var id: UUID { projectID }
+}
+
+enum PatchAutoApplyPreferences {
+    private static func enabledKey(_ id: UUID) -> String {
+        "patch.auto_apply.enabled.\(id.uuidString)"
+    }
+
+    private static func modeKey(_ id: UUID) -> String {
+        "patch.auto_apply.mode.\(id.uuidString)"
+    }
+
+    static func isEnabled(for projectID: UUID) -> Bool {
+        UserDefaults.standard.bool(forKey: enabledKey(projectID))
+    }
+
+    static func setEnabled(_ enabled: Bool, for projectID: UUID) {
+        UserDefaults.standard.set(enabled, forKey: enabledKey(projectID))
+    }
+
+    static func mode(for projectID: UUID) -> PatchAutoApplyMode {
+        guard let rawValue = UserDefaults.standard.string(forKey: modeKey(projectID)),
+              let mode = PatchAutoApplyMode(rawValue: rawValue) else {
+            return .safe
+        }
+        return mode
+    }
+
+    static func setMode(_ mode: PatchAutoApplyMode, for projectID: UUID) {
+        UserDefaults.standard.set(mode.rawValue, forKey: modeKey(projectID))
+    }
+}
+
+struct PatchAutoApplyInspection: Equatable {
+    let targets: [PatchAutoApplyTargetStatus]
+
+    var needsReapply: Bool {
+        targets.contains { $0.state != .patched }
+    }
+
+    var hasUnexpectedChanges: Bool {
+        targets.contains { $0.state == .modified }
+    }
+
+    var isRestoredOrMissingOnly: Bool {
+        !targets.isEmpty && targets.allSatisfy {
+            $0.state == .patched || $0.state == .original || $0.state == .missing
+        }
+    }
+}
+
 struct PatchPackageSummary: Equatable, Identifiable {
     var id: UUID { packageID }
     let packageID: UUID
