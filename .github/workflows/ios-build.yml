@@ -1,0 +1,56 @@
+name: iOS Build
+
+on:
+  push:
+    branches:
+      - feature/automatic-patch-reapply
+  pull_request:
+    branches:
+      - main
+      - feature/automatic-patch-reapply
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build 3105 for iOS Simulator
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: List project schemes
+        run: xcodebuild -list -project ThreeOneOSFive.xcodeproj
+
+      - name: Build unsigned simulator app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -scheme 3105 \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/3105-DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload simulator app
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-ios-simulator-${{ github.run_number }}
+          path: ${{ runner.temp }}/3105-DerivedData/Build/Products/Debug-iphonesimulator/3105.app
+          if-no-files-found: error
+          retention-days: 7
