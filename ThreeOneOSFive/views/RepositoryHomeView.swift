@@ -64,7 +64,11 @@ struct RepositoryHomeView: View {
                     rebuildFeed()
                 }
             }
-            .navigationTitle("3105")
+            .navigationTitle(
+                mode == .legacyFeed
+                    ? language.text("more.background_trash")
+                    : "3105"
+            )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 AppUtilityToolbar(
