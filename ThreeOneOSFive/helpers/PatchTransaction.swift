@@ -368,7 +368,7 @@ enum PatchTransaction {
                 journal.records,
                 transactionDirectory: transactionDirectory,
                 roots: roots,
-                allowMissingParents: journal.status == .prepared,
+                allowMissingParents: true,
                 fileManager: fileManager
             )
             let changes = journal.status == .applied
@@ -391,6 +391,21 @@ enum PatchTransaction {
                 for (index, item) in resolved.reversed().enumerated() {
                     try beforeWrite?(index)
                     if item.record.originalExisted {
+                        guard let root = roots[item.record.bundleID] else {
+                            throw PatchPackageError.restoreFailed
+                        }
+                        let parent = item.target.deletingLastPathComponent()
+                        try fileManager.createDirectory(
+                            at: parent,
+                            withIntermediateDirectories: true
+                        )
+                        try validateFileTarget(
+                            item.target,
+                            relativePath: item.record.relativePath,
+                            containerRoot: root,
+                            allowMissingParents: false,
+                            fileManager: fileManager
+                        )
                         let backup = transactionDirectory.appendingPathComponent(
                             item.record.backupFilename!
                         )
