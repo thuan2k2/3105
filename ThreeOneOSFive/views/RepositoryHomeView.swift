@@ -679,9 +679,6 @@ private struct RepositoryNewPackageRow: View {
     }
 }
 
-
-import SwiftUI
-
 struct RepositoryMoreView: View {
     @Environment(\\.appLanguage) private var language
 
