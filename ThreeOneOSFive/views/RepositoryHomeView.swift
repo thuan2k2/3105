@@ -1,5 +1,10 @@
 import SwiftUI
 
+enum RepositoryHomeMode {
+    case statusList
+    case legacyFeed
+}
+
 struct RepositoryHomeView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -7,23 +12,44 @@ struct RepositoryHomeView: View {
     @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var feed: [RepositoryPackageRecord] = []
 
+    let mode: RepositoryHomeMode
     let onOpenSettings: () -> Void
     let onOpenLogs: () -> Void
+
+    init(
+        mode: RepositoryHomeMode = .statusList,
+        onOpenSettings: @escaping () -> Void = {},
+        onOpenLogs: @escaping () -> Void = {}
+    ) {
+        self.mode = mode
+        self.onOpenSettings = onOpenSettings
+        self.onOpenLogs = onOpenLogs
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    if !patchStore.autoApplyStatuses.isEmpty {
-                        automaticPatchSection
-                    }
-                    if feed.isEmpty {
+                    if mode == .statusList {
+                        if patchStore.autoApplyStatuses.isEmpty {
+                            Text(language.text("patch.auto_apply_home_empty"))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(16)
+                                .background(
+                                    Color(uiColor: .secondarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                )
+                        } else {
+                            automaticPatchSection
+                        }
+                    } else if feed.isEmpty {
                         emptyContent
                     } else {
                         featuredFeed
                         recentPackages
                     }
-
                 }
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
@@ -33,8 +59,10 @@ struct RepositoryHomeView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .refreshable {
-                await store.refreshAllAndWait()
-                rebuildFeed()
+                if mode == .legacyFeed {
+                    await store.refreshAllAndWait()
+                    rebuildFeed()
+                }
             }
             .navigationTitle("3105")
             .navigationBarTitleDisplayMode(.inline)
@@ -49,13 +77,13 @@ struct RepositoryHomeView: View {
                 RepositoryPackageDetailView(record: record)
             }
             .onAppear {
-                store.refreshAllIfNeeded()
-                if feed.isEmpty {
-                    rebuildFeed()
+                if mode == .legacyFeed {
+                    store.refreshAllIfNeeded()
+                    if feed.isEmpty { rebuildFeed() }
                 }
             }
             .onChange(of: store.packages) { _ in
-                rebuildFeed()
+                if mode == .legacyFeed { rebuildFeed() }
             }
             .alert(item: $patchStore.autoApplyRetryRequest) { request in
                 Alert(
