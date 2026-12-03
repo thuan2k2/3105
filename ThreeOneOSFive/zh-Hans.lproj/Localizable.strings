@@ -679,11 +679,14 @@
 
 "patch.auto_apply_section" = "自动重新应用补丁";
 "patch.auto_apply" = "打开应用时自动重新应用";
-"patch.auto_apply_mode" = "目标文件发生变化时";
+"patch.auto_apply_mode" = "自动应用模式";
 "patch.auto_apply_safe" = "安全模式（推荐）";
 "patch.auto_apply_overwrite" = "自动覆盖模式";
-"patch.auto_apply_footer" = "启用后，3105 每次启动时都会检查此补丁。安全模式仅在目标文件恢复为原始备份或文件丢失时重新应用。其他更改需要用户决定。";
+"patch.auto_apply_footer" = "启用后，3105 会在启动或从后台返回三秒后重新应用此补丁。自动覆盖模式每次都会重新应用；安全模式仅在目标文件处于安全状态时应用。";
 "patch.auto_apply_home_title" = "自动补丁应用状态";
+"patch.auto_apply_again" = "再次应用";
+"patch.auto_apply_disable" = "关闭自动应用";
+"patch.auto_apply_notice" = "正在准备自动应用补丁…";
 "patch.auto_apply_checking" = "正在检查";
 "patch.auto_apply_applying" = "正在应用";
 "patch.auto_apply_applied" = "已应用";
