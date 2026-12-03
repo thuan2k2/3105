@@ -39,7 +39,7 @@ final class PatchProjectStore: ObservableObject {
 
     private var pendingUnlock: PendingUnlock?
     private var automaticCheckRunning = false
-    private var lastAutomaticCheckAt: Date?
+    private var automaticApplyRequestedWhileBusy = false
     private var automaticApplyReady = false
 
     init() {
@@ -66,6 +66,8 @@ final class PatchProjectStore: ObservableObject {
             runAutomaticPatchChecks()
         } else {
             automaticApplyTask?.cancel()
+            automaticApplyTask = nil
+            automaticApplyRequestedWhileBusy = false
             autoApplyNoticeVisible = false
         }
     }
@@ -76,7 +78,13 @@ final class PatchProjectStore: ObservableObject {
 
     func runAutomaticPatchChecks() {
         guard automaticApplyReady else { return }
-        automaticApplyTask?.cancel()
+        if automaticCheckRunning {
+            // Coalesce foreground events while a batch is running; start one new batch
+            // after it finishes rather than dropping the next foreground activation.
+            automaticApplyRequestedWhileBusy = true
+            return
+        }
+        guard automaticApplyTask == nil else { return }
         let enabledItems = items.filter {
             PatchAutoApplyPreferences.isEnabled(for: $0.id)
         }
@@ -104,6 +112,7 @@ final class PatchProjectStore: ObservableObject {
             self.autoApplyNoticeVisible = false
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled else { return }
+            self.automaticApplyTask = nil
             self.performAutomaticPatchApplications()
         }
     }
@@ -374,6 +383,10 @@ final class PatchProjectStore: ObservableObject {
     private func finishAutomaticPatchChecks() {
         automaticCheckRunning = false
         reload()
+        if automaticApplyRequestedWhileBusy {
+            automaticApplyRequestedWhileBusy = false
+            runAutomaticPatchChecks()
+        }
     }
 
     func create(project: PatchProject, password: String?) {

@@ -89,9 +89,14 @@ struct ThreeOneOSFiveApp: App {
                 }
             }
             .onChange(of: scenePhase) { phase in
-                guard phase == .active, !showOnboarding else { return }
-                appState.detectSupport()
-                patchStore.setAutomaticApplyReady(appState.exploitStatus.isSuccess)
+                guard !showOnboarding else { return }
+                if phase == .active {
+                    appState.detectSupport()
+                    patchStore.setAutomaticApplyReady(appState.exploitStatus.isSuccess)
+                } else {
+                    // Do not let a pending foreground auto-apply timer fire after leaving the app.
+                    patchStore.setAutomaticApplyReady(false)
+                }
             }
             .onChange(of: appState.exploitStatus.isSuccess) { isReady in
                 guard !showOnboarding else { return }
@@ -177,7 +182,10 @@ class AppState: ObservableObject {
                 }
             } else if exploitStatus.isSuccess {
                 exploitStatus = .notStarted
-                log("app: sandbox access is no longer active")
+                // A previous successful exploit may lose sandbox access while the app is
+                // suspended. Permit a fresh attempt on the next active transition.
+                autoRunAttempted = false
+                log("app: sandbox access is no longer active; allowing automatic retry")
             }
         }
     }
