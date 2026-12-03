@@ -122,9 +122,9 @@
 "patch.new" = "新建补丁";
 "patch.import" = "导入 .3105";
 "patch.import_backup_title" = "导入时是否保存原始 .3105 文件？";
-"patch.import_backup_yes" = "是，自动保存，以便自动应用补丁失败时恢复";
+"patch.import_backup_yes" = "是，保存原始包，以便补丁应用失败时恢复";
 "patch.import_backup_no" = "否，仅将补丁保存到当前资料库";
-"patch.import_backup_message" = "原始文件将单独保存在备份目录中；补丁仍会添加到“已安装”供手动应用。";
+"patch.import_backup_message" = "原始包将单独保存在备份目录中，以便补丁应用失败时恢复。";
 "patch.export" = "导出 .3105";
 "patch.edit" = "编辑";
 "patch.empty_title" = "没有补丁项目";

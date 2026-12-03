@@ -121,9 +121,9 @@
 "patch.new" = "New Patch";
 "patch.import" = "Import .3105";
 "patch.import_backup_title" = "Save the original .3105 package?";
-"patch.import_backup_yes" = "Yes, save automatically so it can be restored if automatic patch application fails";
+"patch.import_backup_yes" = "Yes, save the original package so it can be restored if patch application fails";
 "patch.import_backup_no" = "No, only save the patch to the current library";
-"patch.import_backup_message" = "The original package is kept separately; the patch is still added to Installed for manual application.";
+"patch.import_backup_message" = "The original package is kept separately so it can be restored if patch application fails.";
 "patch.export" = "Export .3105";
 "patch.edit" = "Edit";
 "patch.empty_title" = "No Patch Projects";

@@ -822,7 +822,7 @@ private struct PatchProjectDetailView: View {
                     } label: {
                         actionLabel("patch.apply", systemImage: "checkmark.shield.fill")
                     }
-                    .disabled(isWorking || receipt != nil)
+                    .disabled(isWorking || store.isApplyingPinnedPatch || receipt != nil)
 
                     if receipt != nil {
                         Button {
