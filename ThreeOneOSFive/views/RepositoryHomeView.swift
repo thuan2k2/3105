@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum RepositoryHomeMode {
+enum RepositoryHomeMode: Equatable {
     case statusList
     case legacyFeed
 }
