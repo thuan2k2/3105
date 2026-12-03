@@ -20,6 +20,7 @@ struct PatchProjectsView: View {
     @AppStorage(FeatureVisibility.cleanerStorageKey) private var cleanerEnabled = true
     @State private var showCreate = false
     @State private var showImporter = false
+    @State private var showImportBackupChoice = false
     @State private var showWallpaperImporter = false
     @State private var showCleaner = false
     @State private var searchText = ""
@@ -164,7 +165,7 @@ struct PatchProjectsView: View {
                             Label(language.text("patch.new"), systemImage: "doc.badge.plus")
                         }
                         Button {
-                            showImporter = true
+                            showImportBackupChoice = true
                         } label: {
                             Label(language.text("patch.import"), systemImage: "square.and.arrow.down")
                         }
@@ -191,6 +192,23 @@ struct PatchProjectsView: View {
                     onOpenSettings: onOpenSettings,
                     onOpenLogs: onOpenLogs
                 )
+            }
+            .confirmationDialog(
+                language.text("patch.import_backup_title"),
+                isPresented: $showImportBackupChoice,
+                titleVisibility: .visible
+            ) {
+                Button(language.text("patch.import_backup_yes")) {
+                    PatchPackageImportPreferences.setSaveOriginal(true)
+                    showImporter = true
+                }
+                Button(language.text("patch.import_backup_no")) {
+                    PatchPackageImportPreferences.setSaveOriginal(false)
+                    showImporter = true
+                }
+                Button(language.text("common.cancel"), role: .cancel) {}
+            } message: {
+                Text(language.text("patch.import_backup_message"))
             }
             .sheet(isPresented: $showImporter) {
                 FileDocumentPicker(
