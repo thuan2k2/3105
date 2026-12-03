@@ -40,6 +40,7 @@ final class PatchProjectStore: ObservableObject {
     private var pendingUnlock: PendingUnlock?
     private var automaticCheckRunning = false
     private var lastAutomaticCheckAt: Date?
+    private var automaticApplyReady = false
 
     init() {
         isBusy = true
@@ -59,8 +60,15 @@ final class PatchProjectStore: ObservableObject {
         runAutomaticPatchChecks()
     }
 
+    func setAutomaticApplyReady(_ ready: Bool) {
+        automaticApplyReady = ready
+        if ready {
+            runAutomaticPatchChecks()
+        }
+    }
+
     func runAutomaticPatchChecks() {
-        guard !automaticCheckRunning else { return }
+        guard automaticApplyReady, !automaticCheckRunning else { return }
         if let lastAutomaticCheckAt,
            Date().timeIntervalSince(lastAutomaticCheckAt) < 3 {
             return
