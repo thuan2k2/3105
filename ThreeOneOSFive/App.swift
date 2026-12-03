@@ -52,6 +52,7 @@ struct ThreeOneOSFiveApp: App {
                             showOnboarding = false
                         }
                         appState.detectSupport()
+                        patchStore.setAutomaticApplyReady(appState.exploitStatus.isSuccess)
                         checkForUpdate()
                     }
                     .environment(\.appLanguage, language)
@@ -83,13 +84,18 @@ struct ThreeOneOSFiveApp: App {
             .onAppear {
                 if !showOnboarding {
                     appState.detectSupport()
+                    patchStore.setAutomaticApplyReady(appState.exploitStatus.isSuccess)
                     checkForUpdate()
                 }
             }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active, !showOnboarding else { return }
                 appState.detectSupport()
-                patchStore.runAutomaticPatchChecks()
+                patchStore.setAutomaticApplyReady(appState.exploitStatus.isSuccess)
+            }
+            .onChange(of: appState.exploitStatus.isSuccess) { isReady in
+                guard !showOnboarding else { return }
+                patchStore.setAutomaticApplyReady(isReady)
             }
             .onOpenURL { url in
                 patchDraftCoordinator.presentImport(url)
