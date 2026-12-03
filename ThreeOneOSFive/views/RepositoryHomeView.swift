@@ -735,21 +735,6 @@ struct RepositoryMoreView: View {
                     Text(language.text("tab.more"))
                 }
 
-                if developerModeEnabled {
-                    Section {
-                        NavigationLink {
-                            AppDataBrowserView(
-                                tabSession: $filesTabSession,
-                                onOpenSettings: onOpenSettings,
-                                onOpenLogs: onOpenLogs
-                            )
-                        } label: {
-                            Label(language.text("tab.files"), systemImage: "folder.fill")
-                        }
-                    } header: {
-                        Text(language.text("more.external_menu"))
-                    }
-                }
             }
             .listStyle(.insetGrouped)
             .navigationTitle(language.text("tab.more"))
