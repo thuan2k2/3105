@@ -132,6 +132,30 @@ struct RepositoryHomeView: View {
                             .foregroundStyle(.red)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    HStack(spacing: 10) {
+                        Button {
+                            patchStore.applyPatchAgain(projectID: status.projectID)
+                        } label: {
+                            Label(
+                                language.text("patch.auto_apply_again"),
+                                systemImage: "arrow.clockwise"
+                            )
+                            .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(status.state == .applying)
+
+                        Button(role: .destructive) {
+                            patchStore.disableAutomaticApply(projectID: status.projectID)
+                        } label: {
+                            Label(
+                                language.text("patch.auto_apply_disable"),
+                                systemImage: "power"
+                            )
+                            .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
