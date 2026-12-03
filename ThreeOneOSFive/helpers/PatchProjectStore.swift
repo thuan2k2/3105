@@ -116,7 +116,7 @@ final class PatchProjectStore: ObservableObject {
                         }
 
                         if PatchAutoApplyPreferences.mode(for: item.id) == .safe,
-                           inspection.hasUnexpectedChanges {
+                           !inspection.isRestoredOrMissingOnly {
                             await self?.finishAutomaticPatch(
                                 projectID: item.id,
                                 projectName: projectName,
