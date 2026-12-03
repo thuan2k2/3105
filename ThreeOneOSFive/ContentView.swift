@@ -123,6 +123,7 @@ struct ContentView: View {
         switch section {
         case .home:
             RepositoryHomeView(
+                mode: .statusList,
                 onOpenSettings: openSettings,
                 onOpenLogs: openLogs
             )
@@ -149,6 +150,13 @@ struct ContentView: View {
             )
         case .search:
             RepositorySearchView(
+                onOpenSettings: openSettings,
+                onOpenLogs: openLogs
+            )
+        case .more:
+            RepositoryMoreView(
+                filesTabSession: filesTabSession,
+                developerModeEnabled: developerModeActive,
                 onOpenSettings: openSettings,
                 onOpenLogs: openLogs
             )
@@ -227,6 +235,7 @@ private extension AppSection {
         case .installed: return "tab.installed"
         case .files: return "tab.files"
         case .search: return "tab.search"
+        case .more: return "tab.more"
         }
     }
 
@@ -238,6 +247,7 @@ private extension AppSection {
         case .installed: return "tray.full.fill"
         case .files: return "folder.fill"
         case .search: return "magnifyingglass"
+        case .more: return "ellipsis"
         }
     }
 }
