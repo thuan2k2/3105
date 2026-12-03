@@ -121,6 +121,10 @@
 "patch.add" = "Thêm dự án patch";
 "patch.new" = "Tạo patch";
 "patch.import" = "Nhập .3105";
+"patch.import_backup_title" = "Có lưu bản .3105 gốc khi nhập vào không?";
+"patch.import_backup_yes" = "Có, lưu tự động để phục hồi khi cần nếu quá trình áp dụng patch tự động gặp lỗi";
+"patch.import_backup_no" = "Không, chỉ lưu patch vào thư viện hiện tại";
+"patch.import_backup_message" = "Bản gốc được giữ riêng trong thư mục dự phòng; patch vẫn được thêm vào Đã cài để áp dụng thủ công."
 "patch.export" = "Xuất .3105";
 "patch.edit" = "Sửa";
 "patch.empty_title" = "Chưa có dự án patch";
