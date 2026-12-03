@@ -31,8 +31,8 @@ struct RepositoryHomeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     if mode == .statusList {
-                        if patchStore.autoApplyStatuses.isEmpty {
-                            Text(language.text("patch.auto_apply_home_empty"))
+                        if patchStore.pinnedItems.isEmpty {
+                            Text(language.text("patch.pinned_home_empty"))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -42,7 +42,7 @@ struct RepositoryHomeView: View {
                                     in: RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 )
                         } else {
-                            automaticPatchSection
+                            pinnedPatchSection
                         }
                     } else if feed.isEmpty {
                         emptyContent
@@ -89,72 +89,69 @@ struct RepositoryHomeView: View {
             .onChange(of: store.packages) { _ in
                 if mode == .legacyFeed { rebuildFeed() }
             }
-            .alert(item: $patchStore.autoApplyRetryRequest) { request in
-                Alert(
-                    title: Text(language.text("patch.auto_apply_failed_title")),
-                    message: Text(language.text(
-                        "patch.auto_apply_failed_message",
-                        request.projectName,
-                        request.message
-                    )),
-                    primaryButton: .default(Text(language.text("patch.auto_apply_retry"))) {
-                        patchStore.retryAutomaticPatch(projectID: request.projectID)
-                    },
-                    secondaryButton: .cancel(Text(language.text("common.cancel")))
-                )
-            }
+
         }
     }
 
-    private var automaticPatchSection: some View {
+    private var pinnedPatchSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("patch.auto_apply_home_title")
-            ForEach(patchStore.autoApplyStatuses) { status in
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(status.projectName)
+            sectionHeader("patch.pinned_home_title")
+            ForEach(patchStore.pinnedItems) { item in
+                let status = patchStore.pinnedStatus(for: item.id)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    HStack {
-                        Text(language.text(status.state.localizationKey))
-                            .font(.caption)
-                            .foregroundStyle(status.state == .failed ? .red : .secondary)
-                        Spacer()
-                        Text("\(Int(status.progress * 100))%")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    ProgressView(value: status.progress)
-                        .tint(status.state == .failed ? .red : AppTheme.accent)
-                    if status.state == .failed, let message = status.message {
-                        Text(message)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .fixedSize(horizontal: false, vertical: true)
+                    if status.state != .ready {
+                        HStack {
+                            Text(language.text(status.state.localizationKey))
+                                .font(.caption)
+                                .foregroundStyle(status.state == .failed ? .red : .secondary)
+                            Spacer()
+                            if status.state == .applying {
+                                Text("\\(Int(status.progress * 100))%")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        if status.state == .applying {
+                            ProgressView(value: status.progress).tint(AppTheme.accent)
+                        }
+                        if let message = status.message {
+                            Text(message)
+                                .font(.caption)
+                                .foregroundStyle(status.state == .failed ? .red : .secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if status.recovery == .restoredFromBackup {
+                            Text(language.text("patch.pinned_recovered"))
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else if status.recovery == .backupUnavailable {
+                            Text(language.text("patch.pinned_no_backup"))
+                                .font(.caption).foregroundStyle(.orange)
+                        } else if status.recovery == .backupRestoreFailed {
+                            Text(language.text("patch.pinned_backup_restore_failed"))
+                                .font(.caption).foregroundStyle(.orange)
+                        }
                     }
                     HStack(spacing: 10) {
                         Button {
-                            patchStore.applyPatchAgain(projectID: status.projectID)
+                            patchStore.applyPinnedPatch(projectID: item.id)
                         } label: {
-                            Label(
-                                language.text("patch.auto_apply_again"),
-                                systemImage: "arrow.clockwise"
-                            )
-                            .font(.caption.weight(.semibold))
+                            Label(language.text("patch.pinned_apply"), systemImage: "arrow.clockwise")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(patchStore.isApplyingPinnedPatch || item.project == nil)
+                        Button(role: .destructive) {
+                            patchStore.unpinPatch(projectID: item.id)
+                        } label: {
+                            Label(language.text("patch.unpin"), systemImage: "pin.slash")
+                                .font(.caption.weight(.semibold))
                         }
                         .buttonStyle(.bordered)
                         .disabled(status.state == .applying)
-
-                        Button(role: .destructive) {
-                            patchStore.disableAutomaticApply(projectID: status.projectID)
-                        } label: {
-                            Label(
-                                language.text("patch.auto_apply_disable"),
-                                systemImage: "power"
-                            )
-                            .font(.caption.weight(.semibold))
-                        }
-                        .buttonStyle(.bordered)
                     }
                 }
                 .padding(14)
@@ -659,13 +656,13 @@ private struct RepositoryCardButtonStyle: ButtonStyle {
     }
 }
 
-private extension PatchAutoApplyDisplayState {
+private extension PatchPinnedPatchState {
     var localizationKey: String {
         switch self {
-        case .checking: return "patch.auto_apply_checking"
-        case .applying: return "patch.auto_apply_applying"
-        case .applied: return "patch.auto_apply_applied"
-        case .failed: return "patch.auto_apply_failed"
+        case .ready: return "patch.pinned_ready"
+        case .applying: return "patch.pinned_applying"
+        case .applied: return "patch.pinned_applied"
+        case .failed: return "patch.pinned_failed"
         }
     }
 }

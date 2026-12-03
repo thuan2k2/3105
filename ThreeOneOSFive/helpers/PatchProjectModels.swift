@@ -144,11 +144,6 @@ enum PatchProjectAccessPolicy {
     }
 }
 
-enum PatchAutoApplyMode: String, Codable, CaseIterable {
-    case safe
-    case overwrite
-}
-
 enum PatchAutoApplyTargetState: String, Codable {
     case patched
     case original
@@ -163,70 +158,41 @@ struct PatchAutoApplyTargetStatus: Equatable, Identifiable {
     let state: PatchAutoApplyTargetState
 }
 
-enum PatchAutoApplyDisplayState: String {
-    case checking
+enum PatchPinnedPatchState: String {
+    case ready
     case applying
     case applied
     case failed
 }
 
-struct PatchAutoApplyStatus: Equatable, Identifiable {
+enum PatchPinnedRecoveryState: Equatable {
+    case restoredFromBackup
+    case backupUnavailable
+    case backupRestoreFailed
+}
+
+struct PatchPinnedPatchStatus: Equatable, Identifiable {
     let projectID: UUID
     let projectName: String
-    var state: PatchAutoApplyDisplayState
+    var state: PatchPinnedPatchState
     var progress: Double
     var message: String?
+    var recovery: PatchPinnedRecoveryState?
 
     var id: UUID { projectID }
 }
 
-struct PatchAutoApplyRetryRequest: Identifiable, Equatable {
-    let projectID: UUID
-    let projectName: String
-    let message: String
-
-    var id: UUID { projectID }
-}
-
-enum PatchPackageImportPreferences {
-    private static let saveOriginalKey = "patch.import.saveOriginalPackage"
-
-    static var saveOriginal: Bool {
-        UserDefaults.standard.object(forKey: saveOriginalKey) as? Bool ?? true
+enum PatchPinPreferences {
+    private static func key(_ id: UUID) -> String {
+        "patch.pinned.\\(id.uuidString)"
     }
 
-    static func setSaveOriginal(_ enabled: Bool) {
-        UserDefaults.standard.set(enabled, forKey: saveOriginalKey)
-    }
-}
-
-enum PatchAutoApplyPreferences {
-    private static func enabledKey(_ id: UUID) -> String {
-        "patch.auto_apply.enabled.\(id.uuidString)"
+    static func isPinned(_ id: UUID) -> Bool {
+        UserDefaults.standard.bool(forKey: key(id))
     }
 
-    private static func modeKey(_ id: UUID) -> String {
-        "patch.auto_apply.mode.\(id.uuidString)"
-    }
-
-    static func isEnabled(for projectID: UUID) -> Bool {
-        UserDefaults.standard.bool(forKey: enabledKey(projectID))
-    }
-
-    static func setEnabled(_ enabled: Bool, for projectID: UUID) {
-        UserDefaults.standard.set(enabled, forKey: enabledKey(projectID))
-    }
-
-    static func mode(for projectID: UUID) -> PatchAutoApplyMode {
-        guard let rawValue = UserDefaults.standard.string(forKey: modeKey(projectID)),
-              let mode = PatchAutoApplyMode(rawValue: rawValue) else {
-            return .safe
-        }
-        return mode
-    }
-
-    static func setMode(_ mode: PatchAutoApplyMode, for projectID: UUID) {
-        UserDefaults.standard.set(mode.rawValue, forKey: modeKey(projectID))
+    static func setPinned(_ pinned: Bool, for id: UUID) {
+        UserDefaults.standard.set(pinned, forKey: key(id))
     }
 }
 

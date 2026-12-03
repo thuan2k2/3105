@@ -684,8 +684,7 @@ private struct PatchProjectDetailView: View {
     @State private var isWorking = false
     @State private var actionAlert: PatchStoreAlert?
     @State private var shareRequest: PatchShareRequest?
-    @State private var autoApplyEnabled = false
-    @State private var autoApplyMode: PatchAutoApplyMode = .safe
+    @State private var isPinned = false
 
     private var item: PatchLibraryItem? {
         store.items.first(where: { $0.id == projectID })
@@ -850,34 +849,19 @@ private struct PatchProjectDetailView: View {
                 }
 
                 Section {
-                    Toggle(language.text("patch.auto_apply"), isOn: $autoApplyEnabled)
-                        .onChange(of: autoApplyEnabled) { enabled in
-                            store.setAutomaticApplyEnabled(enabled, projectID: projectID)
+                    Toggle(language.text("patch.pin"), isOn: $isPinned)
+                        .onChange(of: isPinned) { pinned in
+                            store.setPinned(pinned, projectID: projectID)
                         }
-                    if autoApplyEnabled {
-                        Picker(
-                            language.text("patch.auto_apply_mode"),
-                            selection: $autoApplyMode
-                        ) {
-                            Text(language.text("patch.auto_apply_safe"))
-                                .tag(PatchAutoApplyMode.safe)
-                            Text(language.text("patch.auto_apply_overwrite"))
-                                .tag(PatchAutoApplyMode.overwrite)
-                        }
-                        .onChange(of: autoApplyMode) { mode in
-                            PatchAutoApplyPreferences.setMode(mode, for: projectID)
-                        }
-                    }
                 } header: {
-                    Text(language.text("patch.auto_apply_section"))
+                    Text(language.text("patch.pin_section"))
                 } footer: {
-                    Text(language.text("patch.auto_apply_footer"))
+                    Text(language.text("patch.pin_footer"))
                 }
             }
         }
         .onAppear {
-            autoApplyEnabled = PatchAutoApplyPreferences.isEnabled(for: projectID)
-            autoApplyMode = PatchAutoApplyPreferences.mode(for: projectID)
+            isPinned = store.isPinned(projectID)
         }
         .listStyle(.insetGrouped)
         .navigationTitle(item?.project?.name ?? language.text("patch.title"))
@@ -1034,33 +1018,21 @@ private struct PatchProjectDetailView: View {
     }
 
     private func apply() {
-        guard let item, let baseProject = item.project else { return }
+        guard item?.project != nil else { return }
         isWorking = true
-        Task.detached(priority: .userInitiated) {
-            do {
-                let project = item.summary.schemaVersion >= 2 && item.canInspectContents
-                    ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
-                    : baseProject
-                _ = try DevicePatchService.apply(project: project)
-                await MainActor.run {
-                    store.reload()
-                    isWorking = false
-                    actionAlert = PatchStoreAlert(titleKey: "common.done", messageKey: "patch.applied_message")
-                }
-            } catch let error as PatchPackageError {
-                await MainActor.run {
-                    isWorking = false
-                    actionAlert = PatchStoreAlert(
-                        titleKey: "common.failed",
-                        messageKey: privateErrorKey(for: error),
-                        messageArgument: privateErrorArgument(for: error)
-                    )
-                }
-            } catch {
-                await MainActor.run {
-                    isWorking = false
-                    actionAlert = PatchStoreAlert(titleKey: "common.failed", messageKey: "patch.error.apply")
-                }
+        store.applyInstalledPatch(projectID: projectID) { error, recovered in
+            isWorking = false
+            if let error {
+                let recoveryMessage = recovered
+                    ? language.text("patch.pinned_recovered")
+                    : language.text("patch.pinned_no_backup")
+                actionAlert = PatchStoreAlert(
+                    titleKey: "common.failed",
+                    messageKey: "patch.pinned_apply_error",
+                    messageArgument: "\\(error.localizedDescription) — \\(recoveryMessage)"
+                )
+            } else {
+                actionAlert = PatchStoreAlert(titleKey: "common.done", messageKey: "patch.applied_message")
             }
         }
     }

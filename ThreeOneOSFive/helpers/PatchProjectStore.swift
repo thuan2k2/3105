@@ -27,8 +27,10 @@ final class PatchProjectStore: ObservableObject {
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
     @Published var unlockErrorKey: String?
-    @Published private(set) var autoApplyStatuses: [PatchAutoApplyStatus] = []
-    @Published var autoApplyRetryRequest: PatchAutoApplyRetryRequest?
+    @Published private(set) var pinnedPatchStatuses: [PatchPinnedPatchStatus] = []
+    @Published private(set) var isApplyingPinnedPatch = false
+    // Kept as a permanently false compatibility value for the existing root view.
+    var autoApplyNoticeVisible: Bool { false }
 
     private struct PendingUnlock {
         let data: Data
@@ -38,9 +40,6 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private var pendingUnlock: PendingUnlock?
-    private var automaticCheckRunning = false
-    private var automaticApplyRequestedWhileBusy = false
-    private var automaticApplyReady = false
 
     init() {
         isBusy = true
@@ -57,336 +56,198 @@ final class PatchProjectStore: ObservableObject {
     private func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
         items = loadedItems
         isBusy = false
-        runAutomaticPatchChecks()
-    }
-
-    func setAutomaticApplyReady(_ ready: Bool) {
-        automaticApplyReady = ready
-        if ready {
-            runAutomaticPatchChecks()
-        } else {
-            automaticApplyTask?.cancel()
-            automaticApplyTask = nil
-            automaticApplyRequestedWhileBusy = false
-            autoApplyNoticeVisible = false
-        }
-    }
-
-    private var automaticApplyTask: Task<Void, Never>?
-
-    @Published private(set) var autoApplyNoticeVisible = false
-
-    func runAutomaticPatchChecks() {
-        guard automaticApplyReady else { return }
-        if automaticCheckRunning {
-            // Coalesce foreground events while a batch is running; start one new batch
-            // after it finishes rather than dropping the next foreground activation.
-            automaticApplyRequestedWhileBusy = true
-            return
-        }
-        guard automaticApplyTask == nil else { return }
-        let enabledItems = items.filter {
-            PatchAutoApplyPreferences.isEnabled(for: $0.id)
-        }
-        guard !enabledItems.isEmpty else {
-            autoApplyStatuses = []
-            autoApplyNoticeVisible = false
-            return
-        }
-
-        autoApplyStatuses = enabledItems.map {
-            PatchAutoApplyStatus(
-                projectID: $0.id,
-                projectName: $0.project?.name ?? $0.packageURL.deletingPathExtension().lastPathComponent,
-                state: .checking,
-                progress: 0,
-                message: nil
-            )
-        }
-        autoApplyNoticeVisible = true
-
-        automaticApplyTask = Task { @MainActor [weak self] in
-            // Show the small launch notice for two seconds, then start applying at T+3s.
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard !Task.isCancelled, let self else { return }
-            self.autoApplyNoticeVisible = false
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            guard !Task.isCancelled else { return }
-            self.automaticApplyTask = nil
-            self.performAutomaticPatchApplications()
-        }
-    }
-
-    private func performAutomaticPatchApplications() {
-        guard automaticApplyReady, !automaticCheckRunning else { return }
-        let enabledItems = items.filter {
-            PatchAutoApplyPreferences.isEnabled(for: $0.id)
-        }
-        guard !enabledItems.isEmpty else {
-            autoApplyStatuses = []
-            return
-        }
-
-        automaticCheckRunning = true
-        autoApplyStatuses = enabledItems.map {
-            PatchAutoApplyStatus(
-                projectID: $0.id,
-                projectName: $0.project?.name ?? $0.packageURL.deletingPathExtension().lastPathComponent,
-                state: .applying,
-                progress: 0,
-                message: nil
-            )
-        }
-
-        Task.detached(priority: .userInitiated) { [weak self] in
-            for item in enabledItems {
-                guard PatchAutoApplyPreferences.isEnabled(for: item.id) else { continue }
-                let projectName = item.project?.name
-                    ?? item.packageURL.deletingPathExtension().lastPathComponent
-                guard let baseProject = item.project else {
-                    await self?.finishAutomaticPatch(
-                        projectID: item.id,
-                        projectName: projectName,
-                        message: "This patch is locked or its contents are unavailable."
-                    )
-                    continue
-                }
-
-                do {
-                    let project = item.summary.schemaVersion >= 2 && item.canInspectContents
-                        ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
-                        : baseProject
-
-                    if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
-                        if PatchAutoApplyPreferences.mode(for: item.id) == .overwrite {
-                            // Overwrite mode means reapply every time the app becomes active,
-                            // regardless of whether the target currently matches the patch.
-                            try DevicePatchService.restore(
-                                receipt: receipt,
-                                allowChangedTargets: true
-                            )
-                        } else {
-                            let inspection = try DevicePatchService.inspectAutoApply(receipt: receipt)
-                            guard inspection.needsReapply else {
-                                await self?.setAutomaticPatchStatus(
-                                    projectID: item.id,
-                                    state: .applied,
-                                    progress: 1,
-                                    message: nil
-                                )
-                                continue
-                            }
-                            guard inspection.isRestoredOrMissingOnly else {
-                                await self?.finishAutomaticPatch(
-                                    projectID: item.id,
-                                    projectName: projectName,
-                                    message: "Target files contain changes that match neither the original backup nor the patch."
-                                )
-                                continue
-                            }
-                            try DevicePatchService.restore(
-                                receipt: receipt,
-                                allowChangedTargets: true
-                            )
-                        }
-                    }
-
-                    await self?.setAutomaticPatchStatus(
-                        projectID: item.id,
-                        state: .applying,
-                        progress: 0,
-                        message: nil
-                    )
-                    _ = try DevicePatchService.apply(
-                        project: project,
-                        progress: { index, total in
-                            let value = total > 0 ? Double(index + 1) / Double(total) : 1
-                            Task { @MainActor [weak self] in
-                                self?.setAutomaticPatchStatus(
-                                    projectID: item.id,
-                                    state: .applying,
-                                    progress: value,
-                                    message: nil
-                                )
-                            }
-                        }
-                    )
-                    await self?.setAutomaticPatchStatus(
-                        projectID: item.id,
-                        state: .applied,
-                        progress: 1,
-                        message: nil
-                    )
-                } catch {
-                    await self?.finishAutomaticPatch(
-                        projectID: item.id,
-                        projectName: projectName,
-                        message: error.localizedDescription
-                    )
-                }
+        pinnedPatchStatuses = loadedItems
+            .filter { PatchPinPreferences.isPinned($0.id) }
+            .map {
+                PatchPinnedPatchStatus(
+                    projectID: $0.id,
+                    projectName: $0.project?.name ?? $0.packageURL.deletingPathExtension().lastPathComponent,
+                    state: .ready,
+                    progress: 0,
+                    message: nil,
+                    recovery: nil
+                )
             }
-            await self?.finishAutomaticPatchChecks()
-        }
     }
 
-    func setAutomaticApplyEnabled(_ enabled: Bool, projectID: UUID) {
-        PatchAutoApplyPreferences.setEnabled(enabled, for: projectID)
-        if enabled, let item = items.first(where: { $0.id == projectID }) {
-            if !autoApplyStatuses.contains(where: { $0.projectID == projectID }) {
-                autoApplyStatuses.append(
-                    PatchAutoApplyStatus(
+    // Legacy lifecycle callback is intentionally inert: pinned patches never run on launch/resume.
+    func setAutomaticApplyReady(_ ready: Bool) {}
+
+    var pinnedItems: [PatchLibraryItem] {
+        items.filter { PatchPinPreferences.isPinned($0.id) }
+    }
+
+    func isPinned(_ projectID: UUID) -> Bool {
+        PatchPinPreferences.isPinned(projectID)
+    }
+
+    func pinnedStatus(for projectID: UUID) -> PatchPinnedPatchStatus {
+        pinnedPatchStatuses.first(where: { $0.projectID == projectID })
+            ?? PatchPinnedPatchStatus(
+                projectID: projectID,
+                projectName: items.first(where: { $0.id == projectID })?.project?.name ?? "Patch",
+                state: .ready,
+                progress: 0,
+                message: nil,
+                recovery: nil
+            )
+    }
+
+    func setPinned(_ pinned: Bool, projectID: UUID) {
+        PatchPinPreferences.setPinned(pinned, for: projectID)
+        if pinned, let item = items.first(where: { $0.id == projectID }) {
+            if !pinnedPatchStatuses.contains(where: { $0.projectID == projectID }) {
+                pinnedPatchStatuses.append(
+                    PatchPinnedPatchStatus(
                         projectID: projectID,
                         projectName: item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent,
-                        state: .checking,
+                        state: .ready,
                         progress: 0,
-                        message: nil
+                        message: nil,
+                        recovery: nil
                     )
                 )
             }
         } else {
-            autoApplyStatuses.removeAll { $0.projectID == projectID }
-            if !items.contains(where: { PatchAutoApplyPreferences.isEnabled(for: $0.id) }) {
-                automaticApplyTask?.cancel()
-                autoApplyNoticeVisible = false
-            }
+            pinnedPatchStatuses.removeAll { $0.projectID == projectID }
         }
     }
 
-    func disableAutomaticApply(projectID: UUID) {
-        setAutomaticApplyEnabled(false, projectID: projectID)
+    func unpinPatch(projectID: UUID) {
+        setPinned(false, projectID: projectID)
     }
 
-    func applyPatchAgain(projectID: UUID) {
-        guard !automaticCheckRunning,
+    func applyPinnedPatch(projectID: UUID) {
+        guard isPinned(projectID) else { return }
+        performPatchApplication(projectID: projectID, replaceActiveReceipt: true, completion: nil)
+    }
+
+    func applyInstalledPatch(
+        projectID: UUID,
+        completion: @escaping (PatchPackageError?, Bool) -> Void
+    ) {
+        performPatchApplication(
+            projectID: projectID,
+            replaceActiveReceipt: false,
+            completion: completion
+        )
+    }
+
+    private func performPatchApplication(
+        projectID: UUID,
+        replaceActiveReceipt: Bool,
+        completion: ((PatchPackageError?, Bool) -> Void)?
+    ) {
+        guard !isApplyingPinnedPatch,
               let item = items.first(where: { $0.id == projectID }),
               let baseProject = item.project else { return }
-        automaticCheckRunning = true
-        setAutomaticPatchStatus(
-            projectID: projectID,
-            state: .applying,
-            progress: 0,
-            message: nil
-        )
+
+        isApplyingPinnedPatch = true
+        updatePinnedStatus(projectID, state: .applying, progress: 0, message: nil, recovery: nil)
+
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
                 let project = item.summary.schemaVersion >= 2 && item.canInspectContents
                     ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
                     : baseProject
-                if let receipt = DevicePatchService.latestReceipt(projectID: projectID) {
+                if replaceActiveReceipt,
+                   let receipt = DevicePatchService.latestReceipt(projectID: projectID) {
                     try DevicePatchService.restore(receipt: receipt, allowChangedTargets: true)
                 }
-                _ = try DevicePatchService.apply(project: project)
-                await self?.setAutomaticPatchStatus(
-                    projectID: projectID,
-                    state: .applied,
-                    progress: 1,
-                    message: nil
-                )
-            } catch {
-                await self?.finishAutomaticPatch(
-                    projectID: projectID,
-                    projectName: baseProject.name,
-                    message: error.localizedDescription
-                )
-            }
-            await self?.finishAutomaticPatchChecks()
-        }
-    }
-
-    func retryAutomaticPatch(projectID: UUID) {
-        guard !automaticCheckRunning,
-              let item = items.first(where: { $0.id == projectID }),
-              let baseProject = item.project else { return }
-
-        automaticCheckRunning = true
-        let projectName = baseProject.name
-        autoApplyRetryRequest = nil
-        setAutomaticPatchStatus(
-            projectID: projectID,
-            state: .applying,
-            progress: 0,
-            message: nil
-        )
-
-        Task.detached(priority: .userInitiated) { [weak self] in
-            do {
-                let project = item.summary.schemaVersion >= 2 && item.canInspectContents
-                    ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
-                    : baseProject
-                if let receipt = DevicePatchService.latestReceipt(projectID: projectID) {
-                    if PatchAutoApplyPreferences.mode(for: projectID) == .overwrite {
-                        try DevicePatchService.restore(
-                            receipt: receipt,
-                            allowChangedTargets: true
-                        )
-                    } else {
-                        let inspection = try DevicePatchService.inspectAutoApply(receipt: receipt)
-                        guard inspection.isRestoredOrMissingOnly else {
-                            throw PatchPackageError.restoreFailed
+                _ = try DevicePatchService.apply(
+                    project: project,
+                    progress: { index, total in
+                        let value = total > 0 ? Double(index + 1) / Double(total) : 1
+                        Task { @MainActor [weak self] in
+                            self?.updatePinnedStatus(
+                                projectID,
+                                state: .applying,
+                                progress: value,
+                                message: nil,
+                                recovery: nil
+                            )
                         }
-                        try DevicePatchService.restore(
-                            receipt: receipt,
-                            allowChangedTargets: true
-                        )
                     }
-                }
-                _ = try DevicePatchService.apply(project: project)
-                await self?.setAutomaticPatchStatus(
-                    projectID: projectID,
-                    state: .applied,
-                    progress: 1,
-                    message: nil
+                )
+                await self?.finishPinnedApplication(
+                    projectID: projectID, error: nil, recovery: nil, completion: completion
+                )
+            } catch let error as PatchPackageError {
+                let recovery = await Self.recoverImportedOriginal(item: item)
+                await self?.finishPinnedApplication(
+                    projectID: projectID, error: error, recovery: recovery, completion: completion
                 )
             } catch {
-                await self?.finishAutomaticPatch(
-                    projectID: projectID,
-                    projectName: projectName,
-                    message: error.localizedDescription
+                let recovery = await Self.recoverImportedOriginal(item: item)
+                await self?.finishPinnedApplication(
+                    projectID: projectID, error: .applyFailed, recovery: recovery, completion: completion
                 )
             }
-            await self?.finishAutomaticPatchChecks()
         }
     }
 
-    private func setAutomaticPatchStatus(
-        projectID: UUID,
-        state: PatchAutoApplyDisplayState,
+    private nonisolated static func recoverImportedOriginal(
+        item: PatchLibraryItem
+    ) async -> PatchPinnedRecoveryState {
+        do {
+            return try PatchProjectLibrary.restoreImportedOriginal(for: item)
+                ? .restoredFromBackup
+                : .backupUnavailable
+        } catch {
+            log("patch: original package recovery failed for \\(item.id.uuidString): \\(error.localizedDescription)")
+            return .backupRestoreFailed
+        }
+    }
+
+    private func updatePinnedStatus(
+        _ projectID: UUID,
+        state: PatchPinnedPatchState,
         progress: Double,
-        message: String?
+        message: String?,
+        recovery: PatchPinnedRecoveryState?
     ) {
-        guard let index = autoApplyStatuses.firstIndex(where: { $0.projectID == projectID }) else {
-            return
+        guard let item = items.first(where: { $0.id == projectID }) else { return }
+        let name = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
+        if let index = pinnedPatchStatuses.firstIndex(where: { $0.projectID == projectID }) {
+            pinnedPatchStatuses[index].state = state
+            pinnedPatchStatuses[index].progress = min(max(progress, 0), 1)
+            pinnedPatchStatuses[index].message = message
+            pinnedPatchStatuses[index].recovery = recovery
+        } else if PatchPinPreferences.isPinned(projectID) {
+            pinnedPatchStatuses.append(
+                PatchPinnedPatchStatus(
+                    projectID: projectID,
+                    projectName: name,
+                    state: state,
+                    progress: min(max(progress, 0), 1),
+                    message: message,
+                    recovery: recovery
+                )
+            )
         }
-        autoApplyStatuses[index].state = state
-        autoApplyStatuses[index].progress = min(max(progress, 0), 1)
-        autoApplyStatuses[index].message = message
     }
 
-    private func finishAutomaticPatch(
+    private func finishPinnedApplication(
         projectID: UUID,
-        projectName: String,
-        message: String
+        error: PatchPackageError?,
+        recovery: PatchPinnedRecoveryState?,
+        completion: ((PatchPackageError?, Bool) -> Void)?
     ) {
-        setAutomaticPatchStatus(
-            projectID: projectID,
-            state: .failed,
-            progress: 0,
-            message: message
-        )
-        autoApplyRetryRequest = PatchAutoApplyRetryRequest(
-            projectID: projectID,
-            projectName: projectName,
-            message: message
-        )
-    }
-
-    private func finishAutomaticPatchChecks() {
-        automaticCheckRunning = false
+        isApplyingPinnedPatch = false
         reload()
-        if automaticApplyRequestedWhileBusy {
-            automaticApplyRequestedWhileBusy = false
-            runAutomaticPatchChecks()
+        if error == nil {
+            updatePinnedStatus(projectID, state: .applied, progress: 1, message: nil, recovery: nil)
+        } else {
+            PatchPinPreferences.setPinned(true, for: projectID)
+            updatePinnedStatus(
+                projectID,
+                state: .failed,
+                progress: 0,
+                message: error?.localizedDescription ?? "Patch apply failed.",
+                recovery: recovery
+            )
         }
+        completion?(error, recovery == .restoredFromBackup)
     }
 
     func create(project: PatchProject, password: String?) {

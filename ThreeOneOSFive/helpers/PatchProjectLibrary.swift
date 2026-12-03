@@ -296,6 +296,42 @@ enum PatchProjectLibrary {
         }
     }
 
+    static func restoreImportedOriginal(
+        for item: PatchLibraryItem,
+        fileManager: FileManager = .default
+    ) throws -> Bool {
+        let root = try packageRootURL(fileManager: fileManager)
+            .appendingPathComponent("ImportedOriginals", isDirectory: true)
+        let originalURL = root
+            .appendingPathComponent(item.id.uuidString)
+            .appendingPathExtension("3105")
+        guard fileManager.fileExists(atPath: originalURL.path) else { return false }
+
+        let data = try readPackage(at: originalURL)
+        let summary = try PatchPackageCodec.inspect(data)
+        guard summary.packageID == item.id else { throw PatchPackageError.invalidProject }
+
+        let decoded: DecodedPatchPackage
+        if let contentKey = try PatchKeyStore.load(for: summary) {
+            decoded = try PatchPackageCodec.decode(data, contentKey: contentKey)
+        } else if summary.isPasswordProtected {
+            throw PatchPackageError.invalidPasswordOrCorruptedPackage
+        } else {
+            decoded = try PatchPackageCodec.decode(data, password: nil)
+        }
+
+        // Atomically replace the installed package; never delete the only copy first.
+        try installImportedPackage(
+            data: data,
+            decoded: decoded,
+            summary: summary,
+            existingURL: item.packageURL,
+            origin: item.origin,
+            fileManager: fileManager
+        )
+        return true
+    }
+
     static func delete(_ item: PatchLibraryItem, fileManager: FileManager = .default) throws {
         let backupRoot = try backupRootURL(fileManager: fileManager)
         guard PatchTransaction.latestReceipt(
@@ -308,6 +344,7 @@ enum PatchProjectLibrary {
         if fileManager.fileExists(atPath: item.packageURL.path) {
             try fileManager.removeItem(at: item.packageURL)
         }
+        PatchPinPreferences.setPinned(false, for: item.id)
         try? PatchWorkspaceService.deleteWorkspace(projectID: item.id, fileManager: fileManager)
         try? PatchKeyStore.delete(for: item.summary)
         if let originURL = try? originFileURL(
