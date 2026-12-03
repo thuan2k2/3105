@@ -72,7 +72,7 @@ jobs:
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")
           test "$VERSION" = "2.0"
-          test "$BUILD" = "8"
+          test "$BUILD" = "9"
           test -f "$APP_PATH/$EXECUTABLE"
 
           echo "App version: $VERSION ($BUILD)"
