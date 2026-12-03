@@ -64,6 +64,7 @@ jobs:
           set -euo pipefail
           APP_PATH="$RUNNER_TEMP/3105-DerivedData/Build/Products/Debug-iphoneos/3105.app"
           IPA_ROOT="$RUNNER_TEMP/3105-ipa"
+          VERIFY_ROOT="$RUNNER_TEMP/3105-ipa-verify"
           IPA_PATH="$GITHUB_WORKSPACE/3105-v2.0-unsigned.ipa"
 
           test -d "$APP_PATH"
@@ -80,15 +81,20 @@ jobs:
           /usr/bin/file "$APP_PATH/$EXECUTABLE"
           /usr/bin/lipo -info "$APP_PATH/$EXECUTABLE"
 
-          rm -rf "$IPA_ROOT" "$IPA_PATH"
-          mkdir -p "$IPA_ROOT/Payload"
-          /usr/bin/ditto "$APP_PATH" "$IPA_ROOT/Payload/3105.app"
-          test -f "$IPA_ROOT/Payload/3105.app/Info.plist"
-          cd "$IPA_ROOT"
-          /usr/bin/zip -qry "$IPA_PATH" Payload
+          rm -rf "$IPA_ROOT" "$VERIFY_ROOT" "$IPA_PATH"
+          mkdir -p "$IPA_ROOT"
+          /usr/bin/ditto "$APP_PATH" "$IPA_ROOT/3105.app"
+          test -f "$IPA_ROOT/3105.app/Info.plist"
 
-          /usr/bin/unzip -t "$IPA_PATH"
+          # ditto creates a macOS-compatible ZIP archive while preserving bundle metadata.
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$IPA_ROOT/3105.app" "$IPA_PATH"
           test -s "$IPA_PATH"
+
+          # Extract the archive again to verify its integrity and expected app structure.
+          mkdir -p "$VERIFY_ROOT"
+          /usr/bin/ditto -x -k "$IPA_PATH" "$VERIFY_ROOT"
+          test -f "$VERIFY_ROOT/3105.app/Info.plist"
+          echo "IPA package verified: $IPA_PATH"
 
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4
