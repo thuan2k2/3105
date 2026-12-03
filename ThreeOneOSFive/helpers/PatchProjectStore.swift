@@ -216,9 +216,17 @@ final class PatchProjectStore: ObservableObject {
                     ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
                     : baseProject
                 if let receipt = DevicePatchService.latestReceipt(projectID: projectID) {
-                    // Explicit user approval allows replacing changed targets: restore the
-                    // recorded original backup, then create a fresh patch transaction.
-                    try DevicePatchService.restore(receipt: receipt, allowChangedTargets: true)
+                    // Re-check the target files before removing the previous transaction.
+                    // A retry is allowed only when every target is still patched, already
+                    // matches its original backup, or is missing. Never overwrite unrelated edits.
+                    let inspection = try DevicePatchService.inspectAutoApply(receipt: receipt)
+                    guard inspection.isRestoredOrMissingOnly else {
+                        throw PatchPackageError.restoreFailed
+                    }
+                    try DevicePatchService.restore(
+                        receipt: receipt,
+                        allowChangedTargets: true
+                    )
                 }
                 _ = try DevicePatchService.apply(project: project)
                 await self?.setAutomaticPatchStatus(
