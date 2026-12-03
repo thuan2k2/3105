@@ -7,6 +7,9 @@ enum PatchPackageCodec {
     private static let magic = Data("3105PATCH\0".utf8)
     static let latestSchemaVersion = 3
     private static let minimumSchemaVersion = 1
+    // v2.0 writes schemas 1–3. Schema 9 is accepted only through the
+    // narrowly validated, application-container replacement compatibility path.
+    private static let readableSchemaVersions: Set<Int> = [1, 2, 3, 9]
 
     private struct Envelope: Codable {
         let schemaVersion: Int
@@ -281,6 +284,9 @@ enum PatchPackageCodec {
             key: contentKey,
             aad: payloadAAD(for: envelope.packageID, version: envelope.schemaVersion)
         )
+        if envelope.schemaVersion == 9 {
+            try validateSchema9CompatibilityPayload(payloadData)
+        }
         let decoder = PropertyListDecoder()
         let payload = try decoder.decode(Payload.self, from: payloadData)
         guard payload.project.id == envelope.packageID else {
@@ -366,6 +372,34 @@ enum PatchPackageCodec {
         }
     }
 
+    private static func validateSchema9CompatibilityPayload(_ data: Data) throws {
+        guard let root = try PropertyListSerialization.propertyList(
+            from: data,
+            options: [],
+            format: nil
+        ) as? [String: Any],
+        let project = root["project"] as? [String: Any],
+        let appGroups = project["appGroupIdentifiers"] as? [String],
+        appGroups.isEmpty,
+        let systemAppGroups = project["systemAppGroupIdentifiers"] as? [String],
+        systemAppGroups.isEmpty,
+        let settings = project["settings"] as? [Any],
+        settings.isEmpty,
+        let bundleIdentifiers = project["bundleIdentifiers"] as? [String],
+        !bundleIdentifiers.isEmpty,
+        let directories = project["directories"] as? [[String: Any]],
+        let rules = project["rules"] as? [[String: Any]],
+        !rules.isEmpty,
+        directories.allSatisfy({ $0["containerKind"] as? String == "application" }),
+        rules.allSatisfy({
+            $0["containerKind"] as? String == "application"
+                && $0["operation"] as? String == "replace"
+        })
+        else {
+            throw PatchPackageError.invalidPasswordOrCorruptedPackage
+        }
+    }
+
     private static func parseEnvelope(_ data: Data) throws -> Envelope {
         guard data.count > magic.count,
               data.prefix(magic.count) == magic
@@ -379,7 +413,7 @@ enum PatchPackageCodec {
         } catch {
             throw PatchPackageError.invalidPasswordOrCorruptedPackage
         }
-        guard (minimumSchemaVersion...latestSchemaVersion).contains(envelope.schemaVersion) else {
+        guard readableSchemaVersions.contains(envelope.schemaVersion) else {
             throw PatchPackageError.unsupportedVersion
         }
         guard envelope.keyFingerprint.count == 32,
