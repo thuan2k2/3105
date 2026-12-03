@@ -51,6 +51,25 @@ struct ContentView: View {
         }
         .tint(AppTheme.accent)
         .imageScale(.small)
+        .overlay(alignment: .top) {
+            if patchStore.autoApplyNoticeVisible {
+                Text(language.text("patch.auto_apply_notice"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(
+                        Color(uiColor: .secondarySystemGroupedBackground),
+                        in: Capsule()
+                    )
+                    .overlay(Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.25)))
+                    .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+                    .padding(.top, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(10)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: patchStore.autoApplyNoticeVisible)
         .onChange(of: patchDraftCoordinator.request?.id) { requestID in
             if requestID != nil { tabNavigation.select(AppSection.installed.rawValue) }
         }
