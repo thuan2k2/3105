@@ -690,5 +690,5 @@
 "patch.auto_apply_applied" = "Đã áp dụng";
 "patch.auto_apply_failed" = "Áp dụng thất bại";
 "patch.auto_apply_failed_title" = "Tự động áp dụng Patch thất bại";
-"patch.auto_apply_failed_message" = "Không thể tự động áp dụng patch %@. Chi tiết: %@. Bạn có muốn thử lại bằng cách khôi phục các file gốc đã sao lưu và tạo giao dịch patch mới không?";
+"patch.auto_apply_failed_message" = "Không thể áp dụng patch %@. Vui lòng vào tab Đã cài để kiểm tra và áp dụng thủ công.\nChi tiết: %@\nBạn có muốn tiếp tục áp dụng lại patch không?";
 "patch.auto_apply_retry" = "Có, thử lại";
