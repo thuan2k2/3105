@@ -188,6 +188,18 @@ struct PatchAutoApplyRetryRequest: Identifiable, Equatable {
     var id: UUID { projectID }
 }
 
+enum PatchPackageImportPreferences {
+    private static let saveOriginalKey = "patch.import.saveOriginalPackage"
+
+    static var saveOriginal: Bool {
+        UserDefaults.standard.object(forKey: saveOriginalKey) as? Bool ?? true
+    }
+
+    static func setSaveOriginal(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: saveOriginalKey)
+    }
+}
+
 enum PatchAutoApplyPreferences {
     private static func enabledKey(_ id: UUID) -> String {
         "patch.auto_apply.enabled.\(id.uuidString)"
