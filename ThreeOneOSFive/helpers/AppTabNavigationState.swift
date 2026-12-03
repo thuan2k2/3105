@@ -1,12 +1,13 @@
 import Foundation
 
 enum AppSection: Int, CaseIterable, Identifiable {
-    case home
-    case new
-    case sources
-    case installed
-    case files
-    case search
+    case home = 0
+    case new = 1
+    case sources = 2
+    case installed = 3
+    case files = 4
+    case search = 5
+    case more = 6
 
     var id: Int { rawValue }
 }
@@ -43,7 +44,7 @@ struct FeatureVisibility: Equatable {
     }
 
     var visibleSections: [AppSection] {
-        AppSection.allCases.filter(isVisible)
+        [.home, .installed, .more]
     }
 
     func isVisible(_ section: AppSection) -> Bool {
