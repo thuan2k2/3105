@@ -433,6 +433,7 @@ enum PatchTransaction {
                 journal.records,
                 transactionDirectory: transactionDirectory,
                 roots: roots,
+                allowMissingParents: true,
                 fileManager: fileManager
             )
             let fallbackRules = Dictionary(
@@ -461,6 +462,20 @@ enum PatchTransaction {
                 transactionDirectory: transactionDirectory,
                 fileManager: fileManager
             ) {
+                for item in resolved {
+                    let parent = item.target.deletingLastPathComponent()
+                    try fileManager.createDirectory(
+                        at: parent,
+                        withIntermediateDirectories: true
+                    )
+                    try validateFileTarget(
+                        item.target,
+                        relativePath: item.record.relativePath,
+                        containerRoot: roots[item.record.bundleID]!,
+                        allowMissingParents: false,
+                        fileManager: fileManager
+                    )
+                }
                 for (index, item) in resolved.enumerated() {
                     try beforeWrite?(index)
                     switch sources[index] {
@@ -507,6 +522,7 @@ enum PatchTransaction {
                 journal.records,
                 transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
                 roots: roots,
+                allowMissingParents: true,
                 fileManager: fileManager
             )
             let targets = try resolved.map { item -> PatchAutoApplyTargetStatus in
