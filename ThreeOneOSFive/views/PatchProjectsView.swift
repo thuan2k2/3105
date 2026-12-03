@@ -852,7 +852,7 @@ private struct PatchProjectDetailView: View {
                 Section {
                     Toggle(language.text("patch.auto_apply"), isOn: $autoApplyEnabled)
                         .onChange(of: autoApplyEnabled) { enabled in
-                            PatchAutoApplyPreferences.setEnabled(enabled, for: projectID)
+                            store.setAutomaticApplyEnabled(enabled, projectID: projectID)
                         }
                     if autoApplyEnabled {
                         Picker(
