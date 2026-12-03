@@ -684,7 +684,7 @@ private struct RepositoryNewPackageRow: View {
 }
 
 struct RepositoryMoreView: View {
-    @Environment(\\.appLanguage) private var language
+    @Environment(\.appLanguage) private var language
 
     @Binding var filesTabSession: FilesTabSession
     let developerModeEnabled: Bool
