@@ -198,6 +198,22 @@ enum PatchProjectLibrary {
         return nil
     }
 
+    static func backupImportedPackage(
+        data: Data,
+        summary: PatchPackageSummary,
+        fileManager: FileManager = .default
+    ) throws {
+        guard PatchPackageImportPreferences.saveOriginal else { return }
+        let root = try packageRootURL(fileManager: fileManager)
+            .appendingPathComponent("ImportedOriginals", isDirectory: true)
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        let destination = root
+            .appendingPathComponent(summary.packageID.uuidString)
+            .appendingPathExtension("3105")
+        guard !fileManager.fileExists(atPath: destination.path) else { return }
+        try data.write(to: destination, options: [.atomic, .completeFileProtection])
+    }
+
     static func installImportedPackage(
         data: Data,
         decoded: DecodedPatchPackage,
@@ -206,6 +222,7 @@ enum PatchProjectLibrary {
         origin: PatchPackageOrigin? = nil,
         fileManager: FileManager = .default
     ) throws {
+        try backupImportedPackage(data: data, summary: summary, fileManager: fileManager)
         let authorCopy = isAuthorCopy(
             packageID: summary.packageID,
             fileManager: fileManager
