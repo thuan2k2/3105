@@ -678,12 +678,15 @@
 
 "patch.auto_apply_section" = "Automatic Patch Reapply";
 "patch.auto_apply" = "Automatically reapply when 3105 opens";
-"patch.auto_apply_mode" = "When target files change";
+"patch.auto_apply_mode" = "Automatic apply mode";
 "patch.auto_apply_safe" = "Safe mode (recommended)";
 "patch.auto_apply_overwrite" = "Automatic overwrite";
-"patch.auto_apply_footer" = "When enabled, 3105 checks this patch when it opens. Safe mode only reapplies when target files match the original backup or are missing. Other changes require your decision.";
+"patch.auto_apply_footer" = "When enabled, 3105 reapplies this patch three seconds after launch or returning from the background. Overwrite mode always reapplies it; safe mode only applies when target files are in a safe state.";
 
 "patch.auto_apply_home_title" = "Automatic Patch Status";
+"patch.auto_apply_again" = "Apply again";
+"patch.auto_apply_disable" = "Turn off auto";
+"patch.auto_apply_notice" = "Preparing automatic patch application…";
 "patch.auto_apply_checking" = "Checking";
 "patch.auto_apply_applying" = "Applying";
 "patch.auto_apply_applied" = "Applied";
