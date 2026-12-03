@@ -77,6 +77,11 @@
 "dashboard.features" = "Features";
 "dashboard.features_footer" = "Turn on Cleaner or Wallpapers to show it in the app navigation.";
 "tab.home" = "Home";
+"tab.more" = "More";
+"tab.sources" = "Sources";
+"more.background_trash" = "Background archive";
+"more.external_menu" = "External menu";
+"patch.auto_apply_home_empty" = "No automatic patch status or progress to show.";
 "tab.new" = "New";
 "tab.files" = "Files";
 "tab.patches" = "Patches";
