@@ -433,6 +433,7 @@ enum PatchTransaction {
                 journal.records,
                 transactionDirectory: transactionDirectory,
                 roots: roots,
+                allowMissingParents: true,
                 fileManager: fileManager
             )
             let fallbackRules = Dictionary(
@@ -461,6 +462,20 @@ enum PatchTransaction {
                 transactionDirectory: transactionDirectory,
                 fileManager: fileManager
             ) {
+                for item in resolved {
+                    let parent = item.target.deletingLastPathComponent()
+                    try fileManager.createDirectory(
+                        at: parent,
+                        withIntermediateDirectories: true
+                    )
+                    try validateFileTarget(
+                        item.target,
+                        relativePath: item.record.relativePath,
+                        containerRoot: roots[item.record.bundleID]!,
+                        allowMissingParents: false,
+                        fileManager: fileManager
+                    )
+                }
                 for (index, item) in resolved.enumerated() {
                     try beforeWrite?(index)
                     switch sources[index] {
@@ -484,6 +499,60 @@ enum PatchTransaction {
                     }
                 }
             }
+        } catch {
+            throw PatchPackageError.resetFailed
+        }
+    }
+
+    static func inspectAutoApply(
+        receipt: PatchTransactionReceipt,
+        containerResolver: (String) throws -> URL,
+        fileManager: FileManager = .default
+    ) throws -> PatchAutoApplyInspection {
+        do {
+            let journal = try activeJournal(for: receipt)
+            guard journal.status == .applied else {
+                throw PatchPackageError.resetFailed
+            }
+            let roots = try resolvedRoots(
+                journal: journal,
+                containerResolver: containerResolver
+            )
+            let resolved = try resolvedRecords(
+                journal.records,
+                transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
+                roots: roots,
+                allowMissingParents: true,
+                fileManager: fileManager
+            )
+            let targets = try resolved.map { item -> PatchAutoApplyTargetStatus in
+                let state: PatchAutoApplyTargetState
+                guard fileManager.fileExists(atPath: item.target.path) else {
+                    state = .missing
+                    return PatchAutoApplyTargetStatus(
+                        bundleID: item.record.bundleID,
+                        relativePath: item.record.relativePath,
+                        state: state
+                    )
+                }
+                let currentDigest = try digestFile(item.target)
+                if currentDigest == item.record.replacementDigest {
+                    state = .patched
+                } else if let originalDigest = item.record.originalDigest,
+                          currentDigest == originalDigest {
+                    state = .original
+                } else {
+                    state = .modified
+                }
+                return PatchAutoApplyTargetStatus(
+                    bundleID: item.record.bundleID,
+                    relativePath: item.record.relativePath,
+                    state: state
+                )
+            }
+            return PatchAutoApplyInspection(targets: targets)
+        } catch let error as PatchPackageError {
+            throw error
         } catch {
             throw PatchPackageError.resetFailed
         }
