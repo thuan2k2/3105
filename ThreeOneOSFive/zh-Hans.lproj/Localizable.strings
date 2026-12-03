@@ -667,3 +667,18 @@
 "settings.developer_mode_footer" = "开发者模式会在主导航中添加“文件”。“文件”可以浏览和修改应用容器。";
 "wallpaper.package_details" = "软件包详情";
 "wallpaper.package_files" = "%lld 个文件";
+
+"patch.auto_apply_section" = "自动重新应用补丁";
+"patch.auto_apply" = "打开应用时自动重新应用";
+"patch.auto_apply_mode" = "目标文件发生变化时";
+"patch.auto_apply_safe" = "安全模式（推荐）";
+"patch.auto_apply_overwrite" = "自动覆盖模式";
+"patch.auto_apply_footer" = "启用后，3105 每次启动时都会检查此补丁。安全模式仅在目标文件恢复为原始备份或文件丢失时重新应用。其他更改需要用户决定。";
+"patch.auto_apply_home_title" = "自动补丁应用状态";
+"patch.auto_apply_checking" = "正在检查";
+"patch.auto_apply_applying" = "正在应用";
+"patch.auto_apply_applied" = "已应用";
+"patch.auto_apply_failed" = "应用失败";
+"patch.auto_apply_failed_title" = "自动应用补丁失败";
+"patch.auto_apply_failed_message" = "无法自动应用补丁 %@。详情：%@。是否要通过恢复已备份的原始文件并创建新的补丁事务来重试？";
+"patch.auto_apply_retry" = "是，重试";
