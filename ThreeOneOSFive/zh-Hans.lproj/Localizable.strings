@@ -77,6 +77,11 @@
 "dashboard.features" = "功能";
 "dashboard.features_footer" = "开启清理或壁纸后，该功能才会显示在应用导航中。";
 "tab.home" = "主页";
+"tab.more" = "更多";
+"tab.sources" = "来源";
+"more.background_trash" = "后台归档";
+"more.external_menu" = "外部菜单";
+"patch.auto_apply_home_empty" = "暂无自动应用补丁的状态或进度。";
 "tab.new" = "最新";
 "tab.files" = "文件";
 "tab.patches" = "补丁";
