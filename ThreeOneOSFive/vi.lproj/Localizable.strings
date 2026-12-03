@@ -77,6 +77,11 @@
 "dashboard.features" = "Tính năng";
 "dashboard.features_footer" = "Bật Dọn dẹp hoặc Hình nền để hiển thị tính năng đó trong thanh điều hướng.";
 "tab.home" = "Trang chủ";
+"tab.more" = "Thêm";
+"tab.sources" = "Nguồn";
+"more.background_trash" = "Rác nền";
+"more.external_menu" = "Menu ngoài";
+"patch.auto_apply_home_empty" = "Chưa có trạng thái hoặc tiến trình tự động áp dụng patch.";
 "tab.new" = "Mới";
 "tab.files" = "Tệp";
 "tab.patches" = "Patch";
