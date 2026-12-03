@@ -679,12 +679,15 @@
 
 "patch.auto_apply_section" = "Tự động áp dụng lại Patch";
 "patch.auto_apply" = "Tự động áp dụng lại khi mở app";
-"patch.auto_apply_mode" = "Khi file đích thay đổi";
+"patch.auto_apply_mode" = "Chế độ tự động áp dụng";
 "patch.auto_apply_safe" = "Chế độ an toàn (đề xuất)";
 "patch.auto_apply_overwrite" = "Chế độ ghi đè tự động";
-"patch.auto_apply_footer" = "Khi bật, 3105 sẽ kiểm tra patch này mỗi khi mở ứng dụng. Chế độ an toàn chỉ áp dụng lại khi file đích khớp bản gốc đã sao lưu hoặc bị xóa. Các thay đổi khác cần người dùng quyết định.";
+"patch.auto_apply_footer" = "Khi bật, 3105 sẽ tự động chạy lại patch sau 3 giây mỗi khi mở ứng dụng hoặc quay lại từ nền. Chế độ ghi đè sẽ luôn áp dụng lại patch; chế độ an toàn chỉ áp dụng khi file đích ở trạng thái an toàn.";
 
 "patch.auto_apply_home_title" = "Trạng thái áp dụng Patch tự động";
+"patch.auto_apply_again" = "Áp dụng thêm";
+"patch.auto_apply_disable" = "Tắt tự động";
+"patch.auto_apply_notice" = "Chuẩn bị tự động áp dụng patch…";
 "patch.auto_apply_checking" = "Đang kiểm tra";
 "patch.auto_apply_applying" = "Đang áp dụng";
 "patch.auto_apply_applied" = "Đã áp dụng";
