@@ -29,9 +29,6 @@ final class PatchProjectStore: ObservableObject {
     @Published var unlockErrorKey: String?
     @Published private(set) var pinnedPatchStatuses: [PatchPinnedPatchStatus] = []
     @Published private(set) var isApplyingPinnedPatch = false
-    // Kept as a permanently false compatibility value for the existing root view.
-    var autoApplyNoticeVisible: Bool { false }
-
     private struct PendingUnlock {
         let data: Data
         let summary: PatchPackageSummary
@@ -69,9 +66,6 @@ final class PatchProjectStore: ObservableObject {
                 )
             }
     }
-
-    // Legacy lifecycle callback is intentionally inert: pinned patches never run on launch/resume.
-    func setAutomaticApplyReady(_ ready: Bool) {}
 
     var pinnedItems: [PatchLibraryItem] {
         items.filter { PatchPinPreferences.isPinned($0.id) }
