@@ -64,6 +64,7 @@ jobs:
           set -euo pipefail
           APP_PATH="$RUNNER_TEMP/3105-DerivedData/Build/Products/Debug-iphoneos/3105.app"
           IPA_ROOT="$RUNNER_TEMP/3105-ipa"
+          VERIFY_ROOT="$RUNNER_TEMP/3105-ipa-verify"
           IPA_PATH="$GITHUB_WORKSPACE/3105-v2.0-unsigned.ipa"
 
           test -d "$APP_PATH"
@@ -80,15 +81,23 @@ jobs:
           /usr/bin/file "$APP_PATH/$EXECUTABLE"
           /usr/bin/lipo -info "$APP_PATH/$EXECUTABLE"
 
-          rm -rf "$IPA_ROOT" "$IPA_PATH"
-          mkdir -p "$IPA_ROOT/Payload"
+          rm -rf "$IPA_ROOT" "$VERIFY_ROOT" "$IPA_PATH"
+          mkdir -p "$IPA_ROOT/Payload" "$VERIFY_ROOT"
           /usr/bin/ditto "$APP_PATH" "$IPA_ROOT/Payload/3105.app"
+          test -f "$IPA_ROOT/Payload/3105.app/Info.plist"
+
           cd "$IPA_ROOT"
           /usr/bin/zip -qry "$IPA_PATH" Payload
+          test -s "$IPA_PATH"
 
           /usr/bin/unzip -t "$IPA_PATH"
-          /usr/bin/unzip -l "$IPA_PATH" | grep -m 1 'Payload/3105.app/Info.plist'
-          test -s "$IPA_PATH"
+          /usr/bin/unzip -p "$IPA_PATH" Payload/3105.app/Info.plist > "$VERIFY_ROOT/Info.plist"
+          test -s "$VERIFY_ROOT/Info.plist"
+          VERIFIED_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$VERIFY_ROOT/Info.plist")
+          VERIFIED_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$VERIFY_ROOT/Info.plist")
+          test "$VERIFIED_VERSION" = "$VERSION"
+          test "$VERIFIED_BUILD" = "$BUILD"
+          echo "IPA verified: version $VERIFIED_VERSION ($VERIFIED_BUILD)"
 
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4
